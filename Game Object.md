@@ -136,16 +136,41 @@ column_index = 8
 cell_at_row_4_column_8 = bg.bg_map[row_index][column_index]
 ```
 
-### Getting all the possible spawning locations of the battleground
-Each battleground will only spawn new bots in certain locations, which are stored as `(row_index, column_index)` pairs in a list:]
+### Getting the character that represents the battleground's port
+Each battleground is represented by a single digit number 1 to 9 which is unique in a game.
 ```python
 bg = game.battlegrounds[0]
-all_bot_spawning_locations = bg.spawn_locations
+battleground_port_icon = bg.port_icon # this will be a single digit character, one of '1', '2', ..., '9'
+```
+
+### Get a list of the locations of every port on the battleground
+The port locations are stored as `(row_index, column_index)` pairs in a list:
+```python
+bg = game.battlegrounds[0]
+port_locations = bg.port_locations
+```
+You could iterate over all the port locations like so:
+```python
+bg = game.battlegrounds[0]
+for port_location in bg.port_locations:
+    print("There is a port at row {}, column {}".format(port_location[0], port_location[1]))
 ```
 
 
 
+### Getting all the possible spawning locations of the battleground
+Each battleground will only spawn new bots in certain locations, which are stored as `(row_index, column_index)` pairs in a list:
 
+```python
+bg = game.battlegrounds[0]
+all_bot_spawning_locations = bg.spawn_locations
+```
+You could iterate over all the bot spawning locations like so:
+```python
+bg = game.battlegrounds[0]
+for spawn_location in bg.spawn_locations:
+    print("A bot could spawn at row {}, column {}".format(spawn_location[0], spawn_location[1]))
+```
 
 ### Get a dictionary representation of the battleground
 Each battleground also has a method `.to_dict()` that will return a python dictionary with all of the information about the battleground as key-value pairs. All the information available in the dictionary is accessible directly from the battleground object
@@ -158,6 +183,9 @@ The above code would result in a dictionary that looks something like this:
 
 ```
 {
+    "port_locations": [[18, 20], [6, 20], [4, 20]],
+    "port_icon": "1",
+    "bot_icons": ["A"],
     "game_dir": "games/2020-11-10T02:52:25.301462",
     "username": "abby",
     "battleground_path": "games/2020-11-10T02:52:25.301462/abby/template_battleground.txt",
@@ -176,9 +204,6 @@ The above code would result in a dictionary that looks something like this:
         [15, 20], [19, 20], [15, 2], [11, 2], [6, 2], [10, 2], [16, 20], [14, 2], [2, 2],
         [8, 20], [12, 20], [3, 2], [13, 2], [9, 2], [13, 20], [7, 2], [19, 2], [14, 20]
     ],
-    "port_locations": [[18, 20], [6, 20], [4, 20]],
-    "port_icon": "1",
-    "bot_icons": ["A"],
     "bg_map": [
         [ "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#", "#" ],
         [ "#", " ", " ", " ", " ", " ", " ", " ", " ", " ", "a", " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", "#" ],
@@ -205,6 +230,90 @@ The above code would result in a dictionary that looks something like this:
     ]
 }
 ```
+
+## The port graph: How all the battlegrounds connect together
+
+The port graph is where you need to look to figure out how to get from one battleground to another. The port graph has to be in a certain format to interact with external code libraries (D3.js) and so has a slightly different format to the rest of the Game object.
+You can get the port graph like so:
+``` python
+graph = game.port_graph
+```
+It is a python dictionary with two keys:
+* `graph['links']`: This is a list of every link that connects two battlegrounds together, and is a dictionary with three keys:
+    * `graph['links']['source']`: this is the 'source' (starting) battleground's `port_icon` character (like '1', '2', ..., '9')
+    * `graph['links']['target']`: this is the 'target' (destination) battleground's `port_icon` character (like '1', '2', ..., '9')
+    * `graph['links']['value']`: This is always 1 and is used by D3.js for visualisations. Don't worry about it
+* `graph['nodes']`: This is a list of every battleground. Each battleground has 2 keys:
+    * `graph['nodes']['id']`: This is the battleground's `port_icon` character, like '1', '2', ..., '9'
+    * `graph['nodes']['label']`: Deprecated. Don't worry about it.
+
+So you could iterate over every link between battlegrounds like so:
+```python
+graph = game.port_graph
+for link in graph['links']:
+    print("You can go from battleground {} to battleground {}".format(link['source'], link['target']))
+```
+
+Duplicate entries in the `graph['links']` list are allowed, and means that there are multiple ports on the `source` battleground that all connect to the `target` battleground.
+
+An example `port_graph` object might look like this:
+```
+{
+    "links": [
+        {"source": "1", "target": "2", "value": 1},
+        {"source": "1", "target": "4", "value": 1},
+        {"source": "1", "target": "4", "value": 1},
+        {"source": "2", "target": "3", "value": 1},
+        {"source": "2", "target": "1", "value": 1},
+        {"source": "2", "target": "3", "value": 1},
+        {"source": "3", "target": "4", "value": 1},
+        {"source": "3", "target": "2", "value": 1},
+        {"source": "3", "target": "2", "value": 1},
+        {"source": "4", "target": "1", "value": 1},
+        {"source": "4", "target": "3", "value": 1},
+        {"source": "4", "target": "2", "value": 1}
+    ],
+    "nodes": [
+        {"id": "1", "label": "abby/template battleground"},
+        {"id": "2", "label": "boyd/template battleground"},
+        {"id": "3", "label": "adam/template battleground"},
+        {"id": "4", "label": "andy/template battleground"}
+    ]
+}
+```
+
+## Other information
+
+Other information about the game can be found as follows:
+* `game.iterations`: The number of complete turns made so far, where each turn consists of every bot going once
+* `game.ticks`: The number of game ticks, which is incremented after each bot makes its move
+* `game.game_dir`: This string uniquely identifies every game
+
+Other information is also available as member variables to the game object. In json format, they might look like:
+```
+  ...
+  "game_dir": "games/2020-11-10T02:52:25.301462",
+  "coin_icons": ["a", "b", "c", "d"],
+  "bot_icons": ["A", "B", "C", "D"],
+  "port_icons": ["1", "2", "3", "4"],
+  "iteration": 14,
+  "turn_time": 0.05,
+  "tick": 59,
+  ...
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
