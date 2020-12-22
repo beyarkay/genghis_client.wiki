@@ -1,4 +1,3 @@
-# Building Your Bot
 This guide walks through the process of coding a bot, and assumes that you have gone through the setup steps that can be found in the README.md file on the main page of this project.
 
 Once you've downloaded the git repository (see README.md) then you'll
